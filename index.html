@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>12時半 vs 13時半 ルーレット</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 32V4a28 28 0 0 1 0 56z' fill='%230284c7'/%3E%3Cpath d='M32 32v28a28 28 0 0 1 0-56z' fill='%23f97316'/%3E%3Ccircle cx='32' cy='32' r='28' fill='none' stroke='%231e293b' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='8' fill='white'/%3E%3Cpath d='M25 1h14l-7 12z' fill='%23ef4444'/%3E%3C/svg%3E">
+  <!-- Tailwind CSS の読み込み -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts (Noto Sans JP & Inter) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;800&family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet">
+
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    /* 背景の柔らかなグラデーション */
+    .bg-mesh {
+      background-color: #f8fafc;
+      background-image:
+        radial-gradient(at 15% 15%, rgba(251, 146, 60, 0.14) 0px, transparent 50%),
+        radial-gradient(at 85% 20%, rgba(56, 189, 248, 0.14) 0px, transparent 50%),
+        radial-gradient(at 50% 85%, rgba(167, 139, 250, 0.10) 0px, transparent 50%);
+    }
+
+    /* 結果表示のポップインアニメーション */
+    @keyframes popIn {
+      0% {
+        opacity: 0;
+        transform: scale(0.75) translateY(10px);
+      }
+      70% {
+        transform: scale(1.05) translateY(-2px);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+
+    .animate-pop-in {
+      animation: popIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* ボタンのぷっくりした立体感と押下エフェクト */
+    .btn-3d {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.15s ease;
+    }
+    .btn-3d:active:not(:disabled) {
+      transform: translateY(3px) scale(0.98);
+    }
+
+    /* ルーレットコンテナのクリック感 */
+    .wheel-wrapper {
+      transition: transform 0.15s ease;
+    }
+    .wheel-wrapper:active {
+      transform: scale(0.985);
+    }
+
+    /* 紙吹雪用のオーバーレイキャンバス */
+    #confettiCanvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 50;
+    }
+  </style>
+</head>
+<body class="bg-mesh min-h-screen text-slate-800 flex flex-col items-center justify-between p-4 sm:p-6 overflow-x-hidden">
+
+  <!-- 紙吹雪エフェクト用キャンバス -->
+  <canvas id="confettiCanvas"></canvas>
+
+  <!-- ヘッダーエリア -->
+  <header class="w-full max-w-md flex items-center justify-between pt-1 pb-2 z-10">
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-orange-500 to-sky-500 flex items-center justify-center text-white shadow-md">
+        <!-- 時計アイコン SVG -->
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"></circle>
+          <polyline points="12 6 12 12 16 14"></polyline>
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-lg sm:text-xl font-black tracking-tight text-slate-800 leading-tight">時間決めルーレット</h1>
+        <p class="text-xs font-medium text-slate-500">12時半 か 13時半、どっちにする？</p>
+      </div>
+    </div>
+
+    <!-- サウンド ON/OFF ボタン -->
+    <button id="soundToggle" type="button" aria-label="サウンドの切り替え"
+      class="p-2.5 rounded-2xl bg-white/80 backdrop-blur border border-slate-200/80 shadow-sm text-slate-600 hover:text-slate-900 hover:bg-white transition cursor-pointer">
+      <!-- サウンド ON アイコン -->
+      <svg id="iconSoundOn" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+      </svg>
+      <!-- サウンド OFF アイコン -->
+      <svg id="iconSoundOff" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 hidden text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+        <line x1="23" y1="9" x2="17" y2="15"></line>
+        <line x1="17" y1="9" x2="23" y2="15"></line>
+      </svg>
+    </button>
+  </header>
+
+  <!-- メインコンテンツ -->
+  <main class="w-full max-w-md flex-1 flex flex-col items-center justify-center gap-5 my-2 z-10">
+
+    <!-- 結果・ステータス表示バナー -->
+    <div id="statusCard" class="w-full min-h-[88px] rounded-3xl bg-white/85 backdrop-blur-md border border-white shadow-lg shadow-slate-200/60 px-5 py-3.5 flex flex-col items-center justify-center text-center transition-all duration-300">
+      <span id="statusBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 mb-1">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        回転中
+      </span>
+      <p id="statusMessage" class="text-base sm:text-lg font-extrabold text-slate-700">
+        ルーレットをタップしてストップ！
+      </p>
+    </div>
+
+    <!-- ルーレット盤エリア（タップ可能） -->
+    <div id="wheelTrigger" role="button" tabindex="0" aria-label="ルーレットをタップして操作"
+      class="wheel-wrapper relative w-full max-w-[330px] sm:max-w-[360px] aspect-square flex items-center justify-center cursor-pointer focus:outline-none">
+      <!-- 柔らかな背後のドロップシャドウ -->
+      <div class="absolute inset-4 rounded-full bg-slate-900/15 blur-2xl -z-10"></div>
+      <!-- ルーレット描画用 Canvas -->
+      <canvas id="rouletteCanvas" class="w-full h-full block"></canvas>
+    </div>
+
+    <!-- アクションボタン -->
+    <div class="w-full flex flex-col gap-3">
+      <button id="actionBtn" type="button"
+        class="btn-3d w-full py-4 px-6 rounded-2xl font-black text-lg sm:text-xl text-white shadow-lg cursor-pointer bg-gradient-to-r from-rose-500 via-orange-500 to-amber-500 shadow-orange-500/30 hover:brightness-105 focus:outline-none">
+        タップしてストップ！
+      </button>
+    </div>
+
+  </main>
+
+  <!-- フッター：履歴カウンター -->
+  <footer class="w-full max-w-md pt-2 pb-1 z-10">
+    <div class="rounded-3xl bg-white/75 backdrop-blur border border-white shadow-sm px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-3 sm:gap-4 flex-1 justify-around">
+        <!-- 12時半 カウント -->
+        <div class="flex items-center gap-2">
+          <span class="w-3.5 h-3.5 rounded-full bg-gradient-to-br from-orange-400 to-rose-500 shadow-sm"></span>
+          <span class="text-xs sm:text-sm font-bold text-slate-600">12時半</span>
+          <span id="count1230" class="text-base sm:text-lg font-black text-orange-600 tabular-nums">0</span>
+        </div>
+
+        <div class="h-5 w-px bg-slate-200"></div>
+
+        <!-- 13時半 カウント -->
+        <div class="flex items-center gap-2">
+          <span class="w-3.5 h-3.5 rounded-full bg-gradient-to-br from-sky-400 to-indigo-500 shadow-sm"></span>
+          <span class="text-xs sm:text-sm font-bold text-slate-600">13時半</span>
+          <span id="count1330" class="text-base sm:text-lg font-black text-sky-600 tabular-nums">0</span>
+        </div>
+      </div>
+
+      <!-- カウントリセットボタン -->
+      <button id="resetBtn" type="button" title="履歴をリセット"
+        class="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+          <path d="M3 3v5h5"></path>
+        </svg>
+      </button>
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * 12時半 vs 13時半 ルーレット アプリケーション
+     * - 起動時からルーレットが軽快に回転
+     * - タップすると滑らかに減速し、50%ずつの確率で「12時半」または「13時半」に停止
+     * - Web Audio API によるクリック音・ファンファーレ、紙吹雪エフェクトを搭載
+     */
+    (function () {
+      'use strict';
+
+      // --- 定数・セグメント定義 ---
+      // 8分割で「12:30」と「13:30」を交互に配置（厳密に 50% / 50%）
+      const SEGMENTS = [
+        { id: '1230', label: '12時半', sub: '12:30', color1: '#fb923c', color2: '#f97316', text: '#ffffff' },
+        { id: '1330', label: '13時半', sub: '13:30', color1: '#38bdf8', color2: '#0284c7', text: '#ffffff' },
+        { id: '1230', label: '12時半', sub: '12:30', color1: '#f43f5e', color2: '#e11d48', text: '#ffffff' },
+        { id: '1330', label: '13時半', sub: '13:30', color1: '#6366f1', color2: '#4f46e5', text: '#ffffff' },
+        { id: '1230', label: '12時半', sub: '12:30', color1: '#fb923c', color2: '#f97316', text: '#ffffff' },
+        { id: '1330', label: '13時半', sub: '13:30', color1: '#38bdf8', color2: '#0284c7', text: '#ffffff' },
+        { id: '1230', label: '12時半', sub: '12:30', color1: '#f43f5e', color2: '#e11d48', text: '#ffffff' },
+        { id: '1330', label: '13時半', sub: '13:30', color1: '#6366f1', color2: '#4f46e5', text: '#ffffff' }
+      ];
+
+      const NUM_SEGMENTS = SEGMENTS.length;
+      const ARC_ANGLE = (Math.PI * 2) / NUM_SEGMENTS;
+      const POINTER_ANGLE = -Math.PI / 2; // 12時方向（上部）
+
+      // --- DOM 要素 ---
+      const canvas = document.getElementById('rouletteCanvas');
+      const ctx = canvas.getContext('2d');
+      const confettiCanvas = document.getElementById('confettiCanvas');
+      const confettiCtx = confettiCanvas.getContext('2d');
+
+      const wheelTrigger = document.getElementById('wheelTrigger');
+      const actionBtn = document.getElementById('actionBtn');
+      const statusCard = document.getElementById('statusCard');
+      const statusBadge = document.getElementById('statusBadge');
+      const statusMessage = document.getElementById('statusMessage');
+      const count1230El = document.getElementById('count1230');
+      const count1330El = document.getElementById('count1330');
+      const resetBtn = document.getElementById('resetBtn');
+      const soundToggle = document.getElementById('soundToggle');
+      const iconSoundOn = document.getElementById('iconSoundOn');
+      const iconSoundOff = document.getElementById('iconSoundOff');
+
+      // --- アプリ状態 ---
+      // state: 'spinning' (常時回転中) | 'stopping' (減速中) | 'result' (結果表示中)
+      let state = 'spinning';
+      let currentAngle = Math.random() * Math.PI * 2; // 現在の回転角（ラジアン）
+      let spinSpeed = 0.085; // アイドル回転速度（rad/frame 相当、デルタタイム補正あり）
+
+      // 減速アニメーション用パラメータ
+      let stopStartTime = 0;
+      let stopDuration = 3200; // ミリ秒
+      let stopStartAngle = 0;
+      let stopTargetAngle = 0;
+      let selectedSegmentIndex = 0;
+
+      // ポインターの揺れ演出用
+      let lastSegmentIndexUnderPointer = -1;
+      let pointerDeflection = 0; // ポインターの傾き角
+      let pointerVelocity = 0;
+
+      // 履歴カウント
+      let stats = { '1230': 0, '1330': 0 };
+
+      // サウンド設定 (Web Audio API)
+      let soundEnabled = true;
+      let audioCtx = null;
+
+      // 紙吹雪パーティクル
+      let confettiParticles = [];
+
+      // 描画サイズ管理
+      let canvasSize = 320;
+      let dpr = window.devicePixelRatio || 1;
+      let lastFrameTime = performance.now();
+
+      // ==========================================
+      // サウンド管理 (Web Audio API)
+      // ==========================================
+      function initAudio() {
+        try {
+          if (!audioCtx) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (AudioContextClass) {
+              audioCtx = new AudioContextClass();
+            }
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+        } catch (e) {
+          // オーディオ初期化エラーは無視して動作を継続
+        }
+      }
+
+      /** ピンを通過したときの軽快なクリック音 */
+      function playTickSound(volume = 0.14) {
+        if (!soundEnabled || !audioCtx || audioCtx.state !== 'running') return;
+        try {
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(920, now);
+          osc.frequency.exponentialRampToValueAtTime(320, now + 0.035);
+
+          gain.gain.setValueAtTime(volume, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+
+          osc.start(now);
+          osc.stop(now + 0.045);
+        } catch (e) {}
+      }
+
+      /** 決定時の明るいファンファーレ和音 */
+      function playWinSound(is1230) {
+        if (!soundEnabled || !audioCtx || audioCtx.state !== 'running') return;
+        try {
+          const now = audioCtx.currentTime;
+          // 12時半と13時半で少しだけ音色の響きを変える
+          const notes = is1230 ? [523.25, 659.25, 783.99, 1046.5] : [587.33, 739.99, 880.0, 1174.66];
+
+          notes.forEach((freq, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            const start = now + idx * 0.065;
+
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, start);
+
+            gain.gain.setValueAtTime(0.001, start);
+            gain.gain.linearRampToValueAtTime(0.16, start + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + 0.55);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            osc.start(start);
+            osc.stop(start + 0.6);
+          });
+        } catch (e) {}
+      }
+
+      // ==========================================
+      // キャンバスリサイズ処理（レスポンシブ & 高DPI）
+      // ==========================================
+      function resizeCanvases() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+
+        // ルーレットキャンバス
+        const rect = wheelTrigger.getBoundingClientRect();
+        canvasSize = Math.max(200, Math.floor(Math.min(rect.width, rect.height)));
+        canvas.width = canvasSize * dpr;
+        canvas.height = canvasSize * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        // 紙吹雪キャンバス
+        confettiCanvas.width = window.innerWidth * dpr;
+        confettiCanvas.height = window.innerHeight * dpr;
+        confettiCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        drawWheel();
+      }
+
+      // ==========================================
+      // 角度・セグメント計算ヘルパー
+      // ==========================================
+      function normalizeAngle(angle) {
+        const twoPi = Math.PI * 2;
+        return ((angle % twoPi) + twoPi) % twoPi;
+      }
+
+      /** 現在の回転角から、上部ポインターが指しているセグメントのインデックスを返す */
+      function getSegmentIndexAtPointer(angle) {
+        const relativeAngle = normalizeAngle(POINTER_ANGLE - angle);
+        return Math.floor(relativeAngle / ARC_ANGLE) % NUM_SEGMENTS;
+      }
+
+      // ==========================================
+      // ルーレット操作（タップ時の挙動）
+      // ==========================================
+      function handleTap() {
+        initAudio();
+
+        if (state === 'spinning') {
+          // 減速ストップを開始
+          startStopping();
+        } else if (state === 'result') {
+          // 結果表示中ならもう一度回転スタート
+          startSpinning();
+        }
+        // 'stopping'（減速中）の連打は無視して自然な停止を待つ
+      }
+
+      function startSpinning() {
+        state = 'spinning';
+        updateUIForSpinning();
+      }
+
+      function startStopping() {
+        state = 'stopping';
+        stopStartTime = performance.now();
+        stopDuration = 2800 + Math.random() * 900; // 2.8〜3.7秒でランダムに減速
+        stopStartAngle = currentAngle;
+
+        // 50%ずつの確率でどちらのセグメントに止まるかをランダム決定
+        selectedSegmentIndex = Math.floor(Math.random() * NUM_SEGMENTS);
+
+        // 選択したセグメントの「境界線ギリギリ」を避けた中央寄りランダム位置を計算
+        // セグメント幅の 20% 〜 80% の範囲に収める
+        const safeOffset = (0.2 + Math.random() * 0.6) * ARC_ANGLE;
+        const targetModAngle = normalizeAngle(POINTER_ANGLE - (selectedSegmentIndex * ARC_ANGLE + safeOffset));
+
+        // 現在の角度からさらに 4〜6 回転ほど回ってから目標角度に到達させる
+        const currentMod = normalizeAngle(stopStartAngle);
+        let delta = targetModAngle - currentMod;
+        if (delta < 0) delta += Math.PI * 2;
+
+        const extraRotations = (4 + Math.floor(Math.random() * 3)) * Math.PI * 2;
+        stopTargetAngle = stopStartAngle + extraRotations + delta;
+
+        updateUIForStopping();
+      }
+
+      function finishStopping() {
+        state = 'result';
+        currentAngle = stopTargetAngle;
+
+        const finalIdx = getSegmentIndexAtPointer(currentAngle);
+        const winner = SEGMENTS[finalIdx];
+
+        // 統計カウント更新
+        stats[winner.id] += 1;
+        count1230El.textContent = stats['1230'];
+        count1330El.textContent = stats['1330'];
+
+        // サウンド＆紙吹雪＆UI更新
+        playWinSound(winner.id === '1230');
+        spawnConfetti(winner.id === '1230');
+        updateUIForResult(winner);
+      }
+
+      // ==========================================
+      // UI ステータス更新
+      // ==========================================
+      function updateUIForSpinning() {
+        statusCard.className = 'w-full min-h-[88px] rounded-3xl bg-white/85 backdrop-blur-md border border-white shadow-lg shadow-slate-200/60 px-5 py-3.5 flex flex-col items-center justify-center text-center transition-all duration-300';
+        statusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 mb-1';
+        statusBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>回転中';
+        statusMessage.className = 'text-base sm:text-lg font-extrabold text-slate-700';
+        statusMessage.textContent = 'ルーレットをタップしてストップ！';
+
+        actionBtn.disabled = false;
+        actionBtn.textContent = 'タップしてストップ！';
+        actionBtn.className = 'btn-3d w-full py-4 px-6 rounded-2xl font-black text-lg sm:text-xl text-white shadow-lg cursor-pointer bg-gradient-to-r from-rose-500 via-orange-500 to-amber-500 shadow-orange-500/30 hover:brightness-105 focus:outline-none';
+      }
+
+      function updateUIForStopping() {
+        statusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-700 mb-1';
+        statusBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>抽選中...';
+        statusMessage.className = 'text-base sm:text-lg font-extrabold text-slate-700';
+        statusMessage.textContent = 'どっちに止まるかな…？';
+
+        actionBtn.disabled = true;
+        actionBtn.textContent = '抽選中...';
+        actionBtn.className = 'btn-3d w-full py-4 px-6 rounded-2xl font-black text-lg sm:text-xl text-white/90 shadow-md cursor-not-allowed bg-slate-400 focus:outline-none';
+      }
+
+      function updateUIForResult(winner) {
+        const is1230 = winner.id === '1230';
+
+        // 結果に合わせたテーマカラーでカードを強調
+        statusCard.className = is1230
+          ? 'w-full min-h-[88px] rounded-3xl bg-gradient-to-br from-orange-50 to-rose-50 border-2 border-orange-300 shadow-xl shadow-orange-200/60 px-5 py-3.5 flex flex-col items-center justify-center text-center animate-pop-in'
+          : 'w-full min-h-[88px] rounded-3xl bg-gradient-to-br from-sky-50 to-indigo-50 border-2 border-sky-300 shadow-xl shadow-sky-200/60 px-5 py-3.5 flex flex-col items-center justify-center text-center animate-pop-in';
+
+        statusBadge.className = is1230
+          ? 'inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-extrabold bg-orange-500 text-white mb-1 shadow-sm'
+          : 'inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-extrabold bg-sky-500 text-white mb-1 shadow-sm';
+        statusBadge.textContent = '決定！';
+
+        statusMessage.className = is1230
+          ? 'text-2xl sm:text-3xl font-black text-orange-600 tracking-tight'
+          : 'text-2xl sm:text-3xl font-black text-sky-600 tracking-tight';
+        statusMessage.textContent = `${winner.label}（${winner.sub}）に決定！`;
+
+        actionBtn.disabled = false;
+        actionBtn.textContent = 'もう一度回す';
+        actionBtn.className = is1230
+          ? 'btn-3d w-full py-4 px-6 rounded-2xl font-black text-lg sm:text-xl text-white shadow-lg cursor-pointer bg-gradient-to-r from-orange-500 to-rose-500 shadow-orange-500/30 hover:brightness-105 focus:outline-none'
+          : 'btn-3d w-full py-4 px-6 rounded-2xl font-black text-lg sm:text-xl text-white shadow-lg cursor-pointer bg-gradient-to-r from-sky-500 to-indigo-500 shadow-sky-500/30 hover:brightness-105 focus:outline-none';
+      }
+
+      // ==========================================
+      // ルーレット盤の描画 (Canvas)
+      // ==========================================
+      function drawWheel() {
+        const size = canvasSize;
+        const cx = size / 2;
+        const cy = size / 2;
+        const outerRadius = size * 0.455;
+        const wheelRadius = outerRadius - 10;
+
+        ctx.clearRect(0, 0, size, size);
+
+        // 1. 外側の装飾リム（高級感のあるダークスレート＋ゴールド風ハイライト）
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, outerRadius, 0, Math.PI * 2);
+        const rimGrad = ctx.createLinearGradient(cx - outerRadius, cy - outerRadius, cx + outerRadius, cy + outerRadius);
+        rimGrad.addColorStop(0, '#334155');
+        rimGrad.addColorStop(0.5, '#1e293b');
+        rimGrad.addColorStop(1, '#0f172a');
+        ctx.fillStyle = rimGrad;
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+        ctx.stroke();
+        ctx.restore();
+
+        // 2. ルーレットの各セグメント描画
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(currentAngle);
+
+        for (let i = 0; i < NUM_SEGMENTS; i++) {
+          const seg = SEGMENTS[i];
+          const startA = i * ARC_ANGLE;
+          const endA = startA + ARC_ANGLE;
+          const midA = startA + ARC_ANGLE / 2;
+
+          // 放射状グラデーションで立体感を出す
+          const grad = ctx.createRadialGradient(0, 0, wheelRadius * 0.15, 0, 0, wheelRadius);
+          grad.addColorStop(0, seg.color1);
+          grad.addColorStop(1, seg.color2);
+
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.arc(0, 0, wheelRadius, startA, endA);
+          ctx.closePath();
+          ctx.fillStyle = grad;
+          ctx.fill();
+
+          // セグメントの境界線
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+          ctx.stroke();
+
+          // テキスト描画（外側に向かって読みやすく配置）
+          ctx.save();
+          ctx.rotate(midA);
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = seg.text;
+
+          // メイン表記（12時半 / 13時半）
+          const mainFontSize = Math.max(15, Math.round(wheelRadius * 0.155));
+          ctx.font = `900 ${mainFontSize}px "Noto Sans JP", "Inter", sans-serif`;
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.22)';
+          ctx.shadowBlur = 4;
+          ctx.shadowOffsetY = 1;
+          ctx.fillText(seg.label, wheelRadius * 0.86, -mainFontSize * 0.22);
+
+          // サブ表記（12:30 / 13:30）
+          const subFontSize = Math.max(11, Math.round(wheelRadius * 0.095));
+          ctx.font = `800 ${subFontSize}px "Inter", sans-serif`;
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+          ctx.fillText(seg.sub, wheelRadius * 0.84, mainFontSize * 0.62);
+
+          ctx.restore();
+        }
+
+        // 3. セグメント境界に光る金属ピンを描画
+        for (let i = 0; i < NUM_SEGMENTS; i++) {
+          const pinA = i * ARC_ANGLE;
+          const px = Math.cos(pinA) * (wheelRadius - 4);
+          const py = Math.sin(pinA) * (wheelRadius - 4);
+
+          ctx.beginPath();
+          ctx.arc(px, py, 3.8, 0, Math.PI * 2);
+          ctx.fillStyle = '#fef08a';
+          ctx.fill();
+          ctx.lineWidth = 1.2;
+          ctx.strokeStyle = '#b45309';
+          ctx.stroke();
+        }
+
+        ctx.restore();
+
+        // 4. 外周の飾りの小さなドットライト
+        const numLights = 16;
+        const lightRadius = outerRadius - 5;
+        for (let i = 0; i < numLights; i++) {
+          const a = (i / numLights) * Math.PI * 2;
+          const lx = cx + Math.cos(a) * lightRadius;
+          const ly = cy + Math.sin(a) * lightRadius;
+          const isEven = (i + Math.floor(performance.now() / 350)) % 2 === 0;
+
+          ctx.beginPath();
+          ctx.arc(lx, ly, 2.3, 0, Math.PI * 2);
+          ctx.fillStyle = isEven ? '#fde047' : 'rgba(255, 255, 255, 0.4)';
+          ctx.fill();
+        }
+
+        // 5. 中央のハブ（タップボタン風のデザイン）
+        const hubRadius = wheelRadius * 0.25;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, hubRadius, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.28)';
+        ctx.shadowBlur = 12;
+        ctx.shadowOffsetY = 3;
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#f1f5f9';
+        ctx.stroke();
+
+        // 中央のテキスト
+        ctx.shadowColor = 'transparent';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = state === 'stopping' ? '#94a3b8' : '#1e293b';
+        const hubFontSize = Math.max(11, Math.round(hubRadius * 0.42));
+        ctx.font = `900 ${hubFontSize}px "Noto Sans JP", sans-serif`;
+        const hubLabel = state === 'spinning' ? 'STOP' : (state === 'stopping' ? '...' : 'GO!');
+        ctx.fillText(hubLabel, cx, cy + 1);
+        ctx.restore();
+
+        // 6. 上部のポインター（針）※ピンに当たると傾く
+        drawPointer(cx, cy - outerRadius - 2);
+      }
+
+      /** 上部のポインター（針）を描画 */
+      function drawPointer(x, y) {
+        ctx.save();
+        ctx.translate(x, y + 6);
+        ctx.rotate(pointerDeflection);
+
+        // 影
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.32)';
+        ctx.shadowBlur = 8;
+        ctx.shadowOffsetY = 3;
+
+        // 針本体（下向きの丸みのある三角形）
+        ctx.beginPath();
+        ctx.moveTo(0, 30);
+        ctx.lineTo(-14, -4);
+        ctx.quadraticCurveTo(0, -12, 14, -4);
+        ctx.closePath();
+
+        const ptrGrad = ctx.createLinearGradient(0, -10, 0, 30);
+        ptrGrad.addColorStop(0, '#fbbf24');
+        ptrGrad.addColorStop(1, '#ef4444');
+        ctx.fillStyle = ptrGrad;
+        ctx.fill();
+
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+
+        // 針の軸の丸いピン
+        ctx.shadowColor = 'transparent';
+        ctx.beginPath();
+        ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      // ==========================================
+      // 紙吹雪（コンフェッティ）エフェクト
+      // ==========================================
+      function spawnConfetti(is1230) {
+        const colors = is1230
+          ? ['#fb923c', '#f43f5e', '#fbbf24', '#fde047', '#ffffff']
+          : ['#38bdf8', '#6366f1', '#2dd4bf', '#a855f7', '#ffffff'];
+
+        const originX = window.innerWidth / 2;
+        const originY = window.innerHeight * 0.42;
+
+        for (let i = 0; i < 75; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 3 + Math.random() * 9;
+          confettiParticles.push({
+            x: originX,
+            y: originY,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 4,
+            size: 5 + Math.random() * 6,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            rotation: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 0.25,
+            life: 1.0,
+            decay: 0.008 + Math.random() * 0.009
+          });
+        }
+      }
+
+      function updateAndDrawConfetti() {
+        if (confettiParticles.length === 0) return;
+
+        confettiCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+        for (let i = confettiParticles.length - 1; i >= 0; i--) {
+          const p = confettiParticles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.22; // 重力
+          p.vx *= 0.985; // 空気抵抗
+          p.rotation += p.vRot;
+          p.life -= p.decay;
+
+          if (p.life <= 0) {
+            confettiParticles.splice(i, 1);
+            continue;
+          }
+
+          confettiCtx.save();
+          confettiCtx.translate(p.x, p.y);
+          confettiCtx.rotate(p.rotation);
+          confettiCtx.globalAlpha = Math.max(0, p.life);
+          confettiCtx.fillStyle = p.color;
+          confettiCtx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+          confettiCtx.restore();
+        }
+      }
+
+      // ==========================================
+      // メインアニメーションループ
+      // ==========================================
+      function animate(now) {
+        const dt = Math.min((now - lastFrameTime) / 16.6667, 3); // 60fps基準に正規化
+        lastFrameTime = now;
+
+        // 状態に応じた回転角度の更新
+        if (state === 'spinning') {
+          currentAngle += spinSpeed * dt;
+        } else if (state === 'stopping') {
+          const elapsed = now - stopStartTime;
+          const t = Math.min(elapsed / stopDuration, 1);
+          // 滑らかに減速する EaseOutQuart 曲線
+          const eased = 1 - Math.pow(1 - t, 4);
+          currentAngle = stopStartAngle + (stopTargetAngle - stopStartAngle) * eased;
+
+          if (t >= 1) {
+            finishStopping();
+          }
+        }
+
+        // セグメント境界の通過チェック（針の揺れ＆効果音）
+        const segIdx = getSegmentIndexAtPointer(currentAngle);
+        if (lastSegmentIndexUnderPointer !== -1 && segIdx !== lastSegmentIndexUnderPointer) {
+          // 針を左に弾く（回転方向が時計回りなので）
+          pointerDeflection = -0.32;
+          pointerVelocity = 0;
+
+          // 減速中はカチカチ音を鳴らす（常時回転中はうるさくならないよう鳴らさない）
+          if (state === 'stopping') {
+            playTickSound(0.15);
+          }
+        }
+        lastSegmentIndexUnderPointer = segIdx;
+
+        // ポインターのバネ復帰物理
+        const springK = 0.22;
+        const damping = 0.72;
+        pointerVelocity += (-pointerDeflection * springK) * dt;
+        pointerVelocity *= Math.pow(damping, dt);
+        pointerDeflection += pointerVelocity * dt;
+
+        // ルーレットと紙吹雪を描画
+        drawWheel();
+        updateAndDrawConfetti();
+
+        requestAnimationFrame(animate);
+      }
+
+      // ==========================================
+      // イベントリスナー登録
+      // ==========================================
+      wheelTrigger.addEventListener('click', handleTap);
+      actionBtn.addEventListener('click', handleTap);
+
+      // キーボード操作（Enter / Space）にも対応
+      wheelTrigger.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          handleTap();
+        }
+      });
+
+      // サウンド切り替え
+      soundToggle.addEventListener('click', () => {
+        initAudio();
+        soundEnabled = !soundEnabled;
+        iconSoundOn.classList.toggle('hidden', !soundEnabled);
+        iconSoundOff.classList.toggle('hidden', soundEnabled);
+        if (soundEnabled) {
+          playTickSound(0.12);
+        }
+      });
+
+      // 履歴リセット
+      resetBtn.addEventListener('click', () => {
+        stats['1230'] = 0;
+        stats['1330'] = 0;
+        count1230El.textContent = '0';
+        count1330El.textContent = '0';
+      });
+
+      // リサイズ対応
+      window.addEventListener('resize', resizeCanvases);
+
+      // 初期化＆ループ開始
+      window.onload = function () {
+        resizeCanvases();
+        lastFrameTime = performance.now();
+        requestAnimationFrame(animate);
+      };
+    })();
+  </script>
+</body>
+</html>
